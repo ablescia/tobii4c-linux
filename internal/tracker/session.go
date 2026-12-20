@@ -197,6 +197,7 @@ func (s *Session) handshake() error {
 		if err := s.WriteCalibration(blob); err != nil {
 			l.Error("calibration apply failed", "err", err, "bytes", len(blob))
 		} else {
+			s.CalibrationApplied = true
 			l.Info("calibration applied", "bytes", len(blob))
 		}
 	}

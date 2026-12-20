@@ -29,6 +29,7 @@ import (
 	"github.com/google/gousb"
 
 	"github.com/ablescia/tobii4c-linux/internal/gaze"
+	"github.com/ablescia/tobii4c-linux/internal/sessionbus"
 	"github.com/ablescia/tobii4c-linux/internal/sink"
 	"github.com/ablescia/tobii4c-linux/internal/tracker"
 	"github.com/ablescia/tobii4c-linux/internal/ttp"
@@ -154,6 +155,7 @@ func cmdRun(args []string) error {
 	var c common
 	c.register(fs)
 	udpAddr := fs.String("udp", "127.0.0.1:5005", "destinazione UDP dei campioni (vuoto = disattivato)")
+	useBus := fs.Bool("dbus", false, "pubblica org.tobii4c.Tracker sul bus di sessione")
 	useLSL := fs.Bool("lsl", false, "pubblica un outlet Lab Streaming Layer (build con -tags lsl)")
 	lslName := fs.String("lsl-name", "Tobii4C", "nome dell'outlet LSL")
 	printEvery := fs.Duration("print", 0, "stampa un campione su stdout ogni intervallo (0 = no)")
@@ -205,14 +207,22 @@ func cmdRun(args []string) error {
 	if *printEvery > 0 {
 		sinks = append(sinks, &sink.Print{W: os.Stdout, Every: *printEvery})
 	}
-	if len(sinks) == 0 {
-		return fmt.Errorf("nessun output: usa -udp, -lsl o -print")
-	}
 	defer func() {
 		for _, s := range sinks {
 			s.Close()
 		}
 	}()
+	var bus *sessionbus.Service
+	if *useBus {
+		bus, err = sessionbus.New()
+		if err != nil {
+			return err
+		}
+		sinks = append(sinks, bus)
+	}
+	if len(sinks) == 0 {
+		return fmt.Errorf("nessun output: usa -dbus, -udp, -lsl o -print")
+	}
 
 	est, err := hp.setup(log)
 	if err != nil {
@@ -233,9 +243,20 @@ func cmdRun(args []string) error {
 		opts.ImagesWhenAway = hp.always
 		go logHeadPoseStats(ctx, est, *stats, log)
 	}
+	if bus != nil {
+		opts.OnReady = func(s *tracker.Session) error {
+			bus.Device(true, s.DeviceStrings, s.CalibrationApplied)
+			return nil
+		}
+		opts.OnClose = func(*tracker.Session) { bus.Device(false, nil, false) }
+	}
 	t := tracker.New(opts, log, sinks...)
 	log.Info("tobii4c starting", "workers", *workers, "gomaxprocs", runtime.GOMAXPROCS(0))
-	err = t.Run(ctx)
+	if bus == nil {
+		err = t.Run(ctx)
+	} else {
+		err = runWithBus(ctx, t, bus, log, *dispMM, *dispX, *calFile)
+	}
 	log.Info("tobii4c stopped",
 		"frames", t.Stats.GazeFrames.Load(), "host_drops", t.Stats.HostDrops.Load(),
 		"device_drops", t.Stats.DeviceDrops.Load(), "reconnects", t.Stats.Reconnects.Load())

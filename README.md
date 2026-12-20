@@ -1,5 +1,10 @@
 # tobii4c-linux
 
+> **Versione locale con D-Bus:** [API del bus di sessione](DBUS.md) ·
+> [esempio Python](examples/recv_dbus.py). Per questa versione compilare
+> il checkout locale: il clone e `go install @latest` del progetto originale
+> scaricano la versione a monte senza queste modifiche.
+
 Driver user-space per il **Tobii Eye Tracker 4C** su Linux, scritto in Go:
 niente modulo del kernel e niente binari proprietari Tobii.
 
@@ -77,7 +82,7 @@ Compatibilità:
   firmware diverso dichiara colonne diverse, il driver lo segnala nel log
   all'avvio. Il driver accetta anche l'id dell'Eye Tracker 5 (`2104:0313`),
   che usa la stessa famiglia di protocollo, ma sull'ET5 non è stato provato.
-- **Sistema**: Debian 13 e Arch Linux (Omarchy). Serve solo libusb-1.0 e,
+- **Sistema**: Debian 13 e Arch Linux (Omarchy). Serve libusb-1.0 e,
   per le finestre di calibrazione, una sessione grafica X11 oppure Wayland
   con XWayland.
 - **CPU**: il modello del viso usa kernel AVX2/FMA su amd64, con un ripiego
@@ -204,7 +209,7 @@ L'unit (`systemd/tobii4c.service`) è un servizio utente: non serve root e
 parte al login. Esegue:
 
 ```sh
-tobii4c run -udp 127.0.0.1:5005 -display-mm saved -calibration saved -log-format json
+tobii4c run -dbus -udp 127.0.0.1:5005 -display-mm saved -calibration saved -log-format json
 ```
 
 Il 4C **dimentica display area e calibrazione quando resta senza
@@ -358,6 +363,9 @@ tobii4c display -set 698x393 -offset-x 0   # scrive la display area e la salva i
 ```
 
 ## Leggere i dati da altri programmi
+
+Per più lettori indipendenti usare [OpenStream via D-Bus](DBUS.md).
+Il formato di ogni pacchetto è identico al datagramma qui sotto.
 
 ### Formato UDP T4CG v2
 
@@ -515,6 +523,7 @@ tobii4c udev                # stampa la regola udev
 | Flag | Default | Significato |
 |---|---|---|
 | `-udp` | `127.0.0.1:5005` | destinazione dei datagrammi (vuoto = off) |
+| `-dbus` | off | pubblica `org.tobii4c.Tracker` sul bus utente; attivo nell'unit systemd |
 | `-lsl`, `-lsl-name` | off, `Tobii4C` | outlet LSL, 27 canali float32 (build con `-tags lsl`) |
 | `-print` | 0 | stampa un campione su stdout ogni intervallo |
 | `-display-mm`, `-display-offset-x` | —, 0 | scrive la display area a ogni connessione, es. `698x393`, calcolata col mounting del tracker; `saved` = quella di `display.json` |

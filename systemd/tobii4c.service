@@ -3,15 +3,17 @@
 #   systemctl --user enable --now tobii4c
 # Richiede la regola udev (uaccess): nessun privilegio di root.
 [Unit]
-Description=Tobii Eye Tracker 4C user-space driver (gaze, eyes, head -> UDP 127.0.0.1:5005)
+Description=Tobii Eye Tracker 4C (D-Bus, T4CG)
 Documentation=https://github.com/ablescia/tobii4c-linux
 
 [Service]
+Type=dbus
+BusName=org.tobii4c.Tracker
 # Il 4C dimentica display area e calibrazione quando resta senza
 # alimentazione: "saved" le riscrive a ogni connessione da ~/.config/tobii4c
 # (file creati da `tobii4c calibrate`). Se mancano, il driver lo segnala nel
 # log e parte comunque.
-ExecStart=%h/.local/bin/tobii4c run -udp 127.0.0.1:5005 -display-mm saved -calibration saved -log-format json
+ExecStart=%h/.local/bin/tobii4c run -dbus -udp 127.0.0.1:5005 -display-mm saved -calibration saved -log-format json
 Restart=on-failure
 RestartSec=2
 

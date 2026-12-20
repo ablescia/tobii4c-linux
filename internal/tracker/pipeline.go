@@ -160,6 +160,11 @@ func New(opt Options, log *slog.Logger, sinks ...Sink) *Tracker {
 	return &Tracker{opt: opt, log: log, sinks: sinks, seq: 1}
 }
 
+// SetSetup aggiorna i dati salvati solo tra due chiamate a Run.
+func (t *Tracker) SetSetup(display *DisplaySpec, blob []byte) {
+	t.opt.DisplaySpec, t.opt.CalibrationBlob = display, blob
+}
+
 // Run si connette e trasmette finché ctx non viene cancellato, riconnettendosi
 // con backoff esponenziale su errori o disconnessioni (hotplug).
 func (t *Tracker) Run(ctx context.Context) error {
@@ -261,9 +266,10 @@ type response struct {
 
 // Session è una connessione USB attiva.
 type Session struct {
-	t   *Tracker
-	dev *usbdev.Device
-	log *slog.Logger
+	CalibrationApplied bool
+	t                  *Tracker
+	dev                *usbdev.Device
+	log                *slog.Logger
 
 	ctx    context.Context
 	cancel context.CancelCauseFunc
